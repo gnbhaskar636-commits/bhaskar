@@ -2,18 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, updateDoc, doc, increment, getDoc } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { MessageSquare, ThumbsUp, Share2, Send, User, Image as ImageIcon, Loader2 } from 'lucide-react';
+import { MessageSquare, ThumbsUp, Share2, Send, User, Image as ImageIcon, Loader2, Sparkles, Zap } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 
 interface Post {
   id: string;
   authorName: string;
   authorPhoto: string;
+  authorEmail?: string;
   authorCode?: string;
   content: string;
   createdAt: any;
   likes: number;
   comments: number;
+  isAutomated?: boolean;
 }
 
 const Community = () => {
@@ -59,6 +61,7 @@ const Community = () => {
       await addDoc(collection(db, 'posts'), {
         authorName: auth.currentUser!.displayName!,
         authorPhoto: auth.currentUser!.photoURL || null,
+        authorEmail: auth.currentUser!.email,
         authorUid: auth.currentUser!.uid,
         authorCode: currentUserCode,
         content: newPost,
@@ -209,13 +212,29 @@ const Community = () => {
               <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-cyan-500/0 to-purple-500/0 group-hover/card:from-cyan-500/5 group-hover/card:to-purple-500/5 transition-all duration-700" />
               
               <div className="flex items-center space-x-6 mb-10 relative z-10">
-                <div className="w-16 h-16 rounded-[20px] bg-white/5 border border-white/10 overflow-hidden shadow-2xl shadow-black/40 group-hover/card:scale-105 transition-transform duration-500">
-                  <img src={post.authorPhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.authorName}&topType=shortHair&facialHairProbability=0&mouthType=smile&clotheType=hoodie`} alt={post.authorName} className="w-full h-full object-cover" />
+                <div className="w-16 h-16 rounded-[20px] bg-white/5 border border-white/10 overflow-hidden shadow-2xl shadow-black/40 group-hover/card:scale-105 transition-transform duration-500 flex items-center justify-center">
+                  {post.isAutomated ? (
+                    <Sparkles size={32} className="text-cyan-400 animate-pulse" />
+                  ) : (
+                    <img src={post.authorPhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.authorName}&topType=shortHair&facialHairProbability=0&mouthType=smile&clotheType=hoodie`} alt={post.authorName} className="w-full h-full object-cover" />
+                  )}
                 </div>
                 <div>
                   <div className="flex items-center space-x-4">
-                    <h4 className="font-black text-2xl uppercase tracking-tight text-white">{post.authorName}</h4>
-                    {post.authorCode && (
+                    <h4 className="font-black text-2xl uppercase tracking-tight text-white">
+                      {post.isAutomated ? 'AI Pulse' : post.authorName}
+                    </h4>
+                    {post.isAutomated ? (
+                      <span className="text-[10px] font-black bg-cyan-500/20 text-cyan-400 px-3 py-1.5 rounded-xl border border-cyan-500/30 uppercase tracking-[0.2em] flex items-center space-x-2">
+                        <Sparkles size={10} />
+                        <span>Automated News</span>
+                      </span>
+                    ) : post.authorEmail === 'gnbhaskar636@gmail.com' ? (
+                      <span className="text-[10px] font-black bg-purple-500/20 text-purple-400 px-3 py-1.5 rounded-xl border border-purple-500/30 uppercase tracking-[0.2em] flex items-center space-x-2">
+                        <Zap size={10} />
+                        <span>Creator</span>
+                      </span>
+                    ) : post.authorCode && (
                       <span className="text-[10px] font-black bg-white/5 text-cyan-400 px-3 py-1.5 rounded-xl border border-white/10 uppercase tracking-[0.2em]">
                         #{post.authorCode}
                       </span>

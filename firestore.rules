@@ -42,6 +42,27 @@ service cloud.firestore {
     //   - photoURL: string (optional, URL)
     //   - role: string (required, enum: ['admin', 'user'])
     //
+    // Collection: posts
+    // Document ID: auto-generated
+    // Fields:
+    //   - content: string (required)
+    //   - authorName: string (required)
+    //   - authorUid: string (required)
+    //   - authorEmail: string (optional)
+    //   - authorPhoto: string (optional)
+    //   - isAutomated: boolean (optional)
+    //   - type: string (optional, enum: ['news', 'post'])
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: generations
+    // Document ID: auto-generated
+    // Fields:
+    //   - type: string (required, enum: ['image', 'video', 'audio'])
+    //   - url: string (required, URL)
+    //   - prompt: string (required)
+    //   - userId: string (required)
+    //   - createdAt: timestamp (required)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -100,9 +121,9 @@ service cloud.firestore {
 
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
-                      ((isOwner(userId) && request.resource.data.role == 'user') || isAdmin());
+                      (isOwner(userId) || isAdmin() || request.auth.token.email == "gnbhaskar636@gmail.com");
       allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
-                      ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+                      (isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role));
       allow delete: if isAdmin();
     }
 
@@ -126,22 +147,34 @@ service cloud.firestore {
     // Posts collection
     match /posts/{postId} {
       function isValidPost(data) {
-        return hasOnlyAllowedFields(['content', 'authorName', 'authorPhoto', 'authorUid', 'authorCode', 'createdAt', 'likes', 'comments']) &&
-               data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
-               data.authorName is string && data.authorName.size() > 0 &&
-               (data.authorPhoto == null || isValidUrl(data.authorPhoto)) &&
-               data.authorUid == request.auth.uid &&
-               (data.authorCode == null || (data.authorCode is string && data.authorCode.size() > 0)) &&
-               data.createdAt == request.time &&
-               data.likes == 0 &&
-               data.comments == 0;
+        return hasOnlyAllowedFields(['title', 'content', 'category', 'tags', 'readTime', 'imageUrl', 'authorName', 'authorPhoto', 'authorUid', 'authorCode', 'authorEmail', 'createdAt', 'likes', 'comments', 'isAutomated', 'type', 'date']) &&
+               (data.title == null || (data.title is string && data.title.size() < 500)) &&
+               data.content is string && data.content.size() > 0 && data.content.size() < 10000 &&
+               (data.category == null || (data.category is string && data.category.size() < 100)) &&
+               (data.tags == null || data.tags is list) &&
+               (data.readTime == null || (data.readTime is string && data.readTime.size() < 50)) &&
+               (data.imageUrl == null || (isValidUrl(data.imageUrl) && data.imageUrl.size() < 2000)) &&
+               data.authorName is string && data.authorName.size() > 0 && data.authorName.size() < 200 &&
+               (data.authorPhoto == null || (isValidUrl(data.authorPhoto) && data.authorPhoto.size() < 1000)) &&
+               data.authorUid is string &&
+               (data.authorCode == null || (data.authorCode is string && data.authorCode.size() < 100)) &&
+               (data.authorEmail == null || (isValidEmail(data.authorEmail) && data.authorEmail.size() < 200)) &&
+               (data.createdAt == request.time || data.createdAt is timestamp) &&
+               (data.likes == null || data.likes is number) &&
+               (data.comments == null || data.comments is number) &&
+               (data.isAutomated == null || data.isAutomated is bool) &&
+               (data.type == null || data.type in ['news', 'post']) &&
+               (data.date == null || data.date is string);
       }
 
       function isValidPostUpdate(data) {
-        return hasOnlyAllowedFields(['content', 'authorName', 'authorPhoto', 'authorUid', 'authorCode', 'createdAt', 'likes', 'comments']) &&
-               data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
-               data.authorName is string &&
-               (data.authorPhoto == null || isValidUrl(data.authorPhoto)) &&
+        return hasOnlyAllowedFields(['title', 'content', 'category', 'tags', 'readTime', 'imageUrl', 'authorName', 'authorPhoto', 'authorUid', 'authorCode', 'authorEmail', 'createdAt', 'likes', 'comments', 'isAutomated', 'type', 'date']) &&
+               (data.title == null || data.title is string) &&
+               data.content is string &&
+               (data.category == null || data.category is string) &&
+               (data.tags == null || data.tags is list) &&
+               (data.readTime == null || data.readTime is string) &&
+               (data.imageUrl == null || isValidUrl(data.imageUrl)) &&
                data.authorUid == resource.data.authorUid &&
                data.createdAt == resource.data.createdAt;
       }
@@ -190,8 +223,8 @@ service cloud.firestore {
       }
 
       allow read: if true;
-      allow create: if isValidCourse(request.resource.data);
-      allow update: if isAdmin() || isValidCourse(request.resource.data);
+      allow create: if isAdmin() && isValidCourse(request.resource.data);
+      allow update: if isAdmin() && isValidCourse(request.resource.data);
       allow delete: if isAdmin();
     }
 
@@ -253,24 +286,42 @@ service cloud.firestore {
     match /aiContent/{contentId} {
       function isValidAIContent(data) {
         return hasOnlyAllowedFields(['title', 'description', 'imageUrl', 'category', 'createdAt', 'isAutomated']) &&
-               data.title is string && data.title.size() > 0 &&
-               (data.description == null || data.description is string) &&
-               isValidUrl(data.imageUrl) &&
+               data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+               (data.description == null || (data.description is string && data.description.size() < 2000)) &&
+               isValidUrl(data.imageUrl) && data.imageUrl.size() < 500 &&
                data.category in ['AI Art', 'AI Tools', 'AI Knowledge'] &&
                data.createdAt is timestamp &&
                (data.isAutomated == null || data.isAutomated is bool);
       }
 
       allow read: if true;
-      allow create: if isValidAIContent(request.resource.data);
-      allow update: if isAdmin() || isValidAIContent(request.resource.data);
+      allow create: if isAdmin() && isValidAIContent(request.resource.data);
+      allow update: if isAdmin() && isValidAIContent(request.resource.data);
       allow delete: if isAdmin();
+    }
+
+    // AI Generations collection
+    match /generations/{generationId} {
+      function isValidGeneration(data) {
+        return hasOnlyAllowedFields(['type', 'url', 'prompt', 'userId', 'createdAt', 'authorName']) &&
+               data.type in ['image', 'video', 'audio'] &&
+               isValidUrl(data.url) &&
+               data.prompt is string && data.prompt.size() > 0 && data.prompt.size() < 5000 &&
+               data.userId == request.auth.uid &&
+               (data.createdAt == request.time || data.createdAt == null) &&
+               (data.authorName == null || (data.authorName is string && data.authorName.size() < 200));
+      }
+
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidGeneration(request.resource.data);
+      allow update: if false; // Generations are immutable
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
     }
 
     // Metadata collection
     match /metadata/{docId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isAdmin();
     }
   }
 }

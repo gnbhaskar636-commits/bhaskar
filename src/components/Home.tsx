@@ -1,7 +1,19 @@
-import React from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { Sparkles, Cpu, BookOpen, Users, ArrowRight, Zap, Globe, Shield } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
+import { Sparkles, Cpu, BookOpen, Users, ArrowRight, Zap, Globe, Shield, Newspaper, Activity, TrendingUp, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
+
+interface NewsPost {
+  id: string;
+  content: string;
+  title?: string;
+  summary?: string;
+  createdAt: any;
+}
+
+import AIInsights from './AIInsights';
 
 const FeatureCard = ({ icon: Icon, title, description, delay }: { icon: any, title: string, description: string, delay: number }) => (
   <motion.div
@@ -26,6 +38,37 @@ const Home = () => {
   const y1 = useTransform(scrollYProgress, [0, 1], [0, -200]);
   const y2 = useTransform(scrollYProgress, [0, 1], [0, 200]);
   const rotate = useTransform(scrollYProgress, [0, 1], [0, 45]);
+
+  const [latestNews, setLatestNews] = useState<NewsPost[]>([]);
+  const [newsLoading, setNewsLoading] = useState(true);
+
+  useEffect(() => {
+    const q = query(
+      collection(db, 'posts'),
+      where('isAutomated', '==', true),
+      where('type', '==', 'news'),
+      orderBy('createdAt', 'desc'),
+      limit(3)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const news = snapshot.docs.map(doc => {
+        const data = doc.data();
+        const content = data.content || '';
+        const [title, ...summaryParts] = content.replace('🚨 AI PULSE UPDATE: ', '').split('\n\n');
+        return {
+          id: doc.id,
+          title: title || 'Neural Update',
+          summary: summaryParts.join('\n\n'),
+          ...data
+        };
+      }) as NewsPost[];
+      setLatestNews(news);
+      setNewsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   return (
     <div className="relative">
@@ -63,7 +106,7 @@ const Home = () => {
             </p>
 
             <div className="flex flex-col md:flex-row items-center justify-center gap-6">
-              <Link to="/community">
+              <Link to="/ai-hub">
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
@@ -102,8 +145,8 @@ const Home = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <FeatureCard 
             icon={Cpu} 
-            title="AI Laboratory" 
-            description="Experiment with cutting-edge neural networks and generative models in our sandboxed environment."
+            title="AI Hub" 
+            description="Experiment with cutting-edge neural networks, image generation, and cinematic synthesis in our sandboxed environment."
             delay={0.1}
           />
           <FeatureCard 
@@ -118,6 +161,129 @@ const Home = () => {
             description="Master the complexities of machine learning through our curated, high-impact curriculum."
             delay={0.3}
           />
+        </div>
+      </section>
+
+      {/* Neural Pulse - Latest News */}
+      <section className="py-32 px-4 max-w-7xl mx-auto relative overflow-hidden">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-cyan-500/5 rounded-full blur-[120px] pointer-events-none" />
+        
+        <div className="flex flex-col md:flex-row items-end justify-between mb-16 gap-8 relative z-10">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center space-x-2 px-4 py-2 rounded-full bg-cyan-500/10 border border-cyan-500/20 mb-6">
+              <Activity size={14} className="text-cyan-400" />
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-400">Neural Pulse</span>
+            </div>
+            <h2 className="text-5xl md:text-7xl font-black uppercase tracking-tighter leading-[0.85]">
+              Daily <span className="text-cyan-500">Intelligence</span>
+            </h2>
+          </div>
+          <Link to="/ai-news">
+            <motion.button
+              whileHover={{ x: 10 }}
+              className="flex items-center space-x-3 text-gray-400 hover:text-white transition-colors group"
+            >
+              <span className="text-xs font-black uppercase tracking-widest">View All Updates</span>
+              <ArrowRight size={20} className="group-hover:text-cyan-400 transition-colors" />
+            </motion.button>
+          </Link>
+        </div>
+
+        {newsLoading ? (
+          <div className="flex items-center justify-center py-24">
+            <Loader2 size={48} className="animate-spin text-cyan-500/20" />
+          </div>
+        ) : latestNews.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
+            {latestNews.map((item, i) => (
+              <motion.div
+                key={item.id}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.1 }}
+                className="glass-panel p-10 rounded-[48px] group hover:border-cyan-500/30 transition-all flex flex-col h-full"
+              >
+                <div className="flex items-center justify-between mb-8">
+                  <div className="p-3 bg-white/5 rounded-2xl text-cyan-400">
+                    <Newspaper size={20} />
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <TrendingUp size={14} className="text-green-500" />
+                    <span className="text-[10px] font-black text-green-500 uppercase tracking-widest">Trending</span>
+                  </div>
+                </div>
+                <h4 className="text-xl font-black mb-6 uppercase tracking-tight leading-tight group-hover:text-cyan-400 transition-colors flex-none">
+                  {item.title}
+                </h4>
+                <p className="text-gray-500 text-sm leading-relaxed mb-8 flex-1 line-clamp-4">
+                  {item.summary}
+                </p>
+                <div className="pt-8 border-t border-white/5 mt-auto flex items-center justify-between">
+                  <span className="text-[10px] font-black text-gray-600 uppercase tracking-widest">AI Synthesized</span>
+                  <Zap size={14} className="text-gray-800" />
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-24 glass-panel rounded-[48px] border-dashed border-white/5">
+            <p className="text-gray-700 font-black uppercase tracking-widest">Awaiting next neural cycle...</p>
+          </div>
+        )}
+      </section>
+
+      {/* AI Insights Section */}
+      <AIInsights />
+
+      {/* Featured AI Art Section */}
+      <section className="py-32 px-4 max-w-7xl mx-auto">
+        <div className="flex flex-col md:flex-row items-end justify-between mb-16 gap-8 relative z-10">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center space-x-2 px-4 py-2 rounded-full bg-pink-500/10 border border-pink-500/20 mb-6">
+              <Sparkles size={14} className="text-pink-400" />
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-pink-400">Neural Masterpieces</span>
+            </div>
+            <h2 className="text-5xl md:text-7xl font-black uppercase tracking-tighter leading-[0.85]">
+              Infinite <span className="text-pink-500">Imagination</span>
+            </h2>
+          </div>
+          <Link to="/ai-art-gallery">
+            <motion.button
+              whileHover={{ x: 10 }}
+              className="flex items-center space-x-3 text-gray-400 hover:text-white transition-colors group"
+            >
+              <span className="text-xs font-black uppercase tracking-widest">Explore Gallery</span>
+              <ArrowRight size={20} className="group-hover:text-pink-400 transition-colors" />
+            </motion.button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {[
+            { seed: 'cyberpunk', title: 'Neon Frontier' },
+            { seed: 'abstract', title: 'Neural Flow' },
+            { seed: 'nature', title: 'Bionic Bloom' },
+            { seed: 'space', title: 'Cosmic Synthesis' }
+          ].map((art, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              transition={{ delay: i * 0.1 }}
+              className="group relative aspect-square rounded-[40px] overflow-hidden border border-white/5 hover:border-pink-500/30 transition-all shadow-2xl"
+            >
+              <img 
+                src={`https://picsum.photos/seed/${art.seed}/800/800`} 
+                alt={art.title}
+                className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700"
+                referrerPolicy="no-referrer"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-8">
+                <h4 className="text-lg font-black uppercase tracking-tight text-white mb-2">{art.title}</h4>
+                <p className="text-[10px] font-black uppercase tracking-widest text-pink-400">AI Generated</p>
+              </div>
+            </motion.div>
+          ))}
         </div>
       </section>
 

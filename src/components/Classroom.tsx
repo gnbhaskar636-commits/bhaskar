@@ -92,16 +92,6 @@ const Classroom = () => {
             Structured neural pathways to master the architecture of Artificial Intelligence.
           </p>
         </motion.div>
-        <motion.button 
-          initial={{ opacity: 0, scale: 0.9 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          onClick={() => setShowAddModal(true)}
-          className="px-10 py-6 bg-white text-black font-black rounded-[32px] flex items-center space-x-4 hover:bg-cyan-400 transition-all shadow-2xl shadow-white/10 active:scale-95 group"
-        >
-          <Plus size={28} className="group-hover:rotate-90 transition-transform duration-500" />
-          <span className="text-sm uppercase tracking-[0.2em]">Contribute Course</span>
-        </motion.button>
       </div>
 
       {loading ? (
@@ -236,100 +226,6 @@ const Classroom = () => {
                   </button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Add Course Modal */}
-      <AnimatePresence>
-        {showAddModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
-            onClick={() => setShowAddModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-black border border-white/10 p-8 rounded-[32px] max-w-lg w-full shadow-2xl"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="flex justify-between items-center mb-8">
-                <h3 className="text-2xl font-black tracking-tighter uppercase">Contribute Course</h3>
-                <button onClick={() => setShowAddModal(false)} className="text-gray-500 hover:text-white"><X size={24} /></button>
-              </div>
-
-              <form onSubmit={handleAddCourse} className="space-y-6">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Course Title</label>
-                  <input 
-                    type="text" required 
-                    value={newCourse.title} 
-                    onChange={e => setNewCourse({...newCourse, title: e.target.value})}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-cyan-500 focus:outline-none" 
-                    placeholder="e.g. Prompt Engineering Mastery"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Category</label>
-                    <select 
-                      value={newCourse.category} 
-                      onChange={e => setNewCourse({...newCourse, category: e.target.value})}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-cyan-500 focus:outline-none"
-                    >
-                      <option value="Foundations">Foundations</option>
-                      <option value="Creative">Creative</option>
-                      <option value="Technical">Technical</option>
-                      <option value="Strategy">Strategy</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Duration</label>
-                    <input 
-                      type="text" required 
-                      value={newCourse.duration} 
-                      onChange={e => setNewCourse({...newCourse, duration: e.target.value})}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-cyan-500 focus:outline-none" 
-                      placeholder="e.g. 2h 15m"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Thumbnail URL</label>
-                  <input 
-                    type="url" required 
-                    value={newCourse.thumbnail} 
-                    onChange={e => setNewCourse({...newCourse, thumbnail: e.target.value})}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-cyan-500 focus:outline-none" 
-                    placeholder="https://images.unsplash.com/..."
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Description</label>
-                  <textarea 
-                    rows={3} required
-                    value={newCourse.description} 
-                    onChange={e => setNewCourse({...newCourse, description: e.target.value})}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-cyan-500 focus:outline-none resize-none" 
-                    placeholder="Briefly describe what students will learn..."
-                  />
-                </div>
-
-                <button 
-                  disabled={submitting}
-                  className="w-full py-4 bg-cyan-500 text-black font-bold rounded-xl flex items-center justify-center space-x-2 hover:bg-cyan-400 transition-all disabled:opacity-50"
-                >
-                  {submitting ? <Loader2 size={20} className="animate-spin" /> : <><Upload size={20} /><span>PUBLISH COURSE</span></>}
-                </button>
-              </form>
             </motion.div>
           </motion.div>
         )}

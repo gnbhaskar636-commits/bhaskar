@@ -4,7 +4,7 @@ import { User as FirebaseUser, signInWithPopup, signOut } from 'firebase/auth';
 import { collection, addDoc, serverTimestamp, getDocs, deleteDoc, doc, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { auth, db, storage, googleProvider, handleFirestoreError, OperationType } from '../firebase';
-import { LogIn, LogOut, Video, Youtube, Cpu, Plus, Trash2, Upload, CheckCircle, AlertCircle, Shield, Users, BookOpen, Calendar as CalendarIcon } from 'lucide-react';
+import { LogIn, LogOut, Video, Youtube, Cpu, Plus, Trash2, Upload, CheckCircle, AlertCircle, Shield, Users, BookOpen, Calendar as CalendarIcon, RefreshCw, Activity } from 'lucide-react';
 
 interface AdminProps {
   user: FirebaseUser | null;
@@ -12,7 +12,7 @@ interface AdminProps {
 
 const Admin = ({ user }: AdminProps) => {
   const [isAdmin, setIsAdmin] = useState(false);
-  const [activeTab, setActiveTab] = useState<'videos' | 'youtube' | 'ai' | 'community' | 'classroom'>('community');
+  const [activeTab, setActiveTab] = useState<'videos' | 'youtube' | 'ai' | 'community' | 'classroom' | 'system'>('community');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -26,6 +26,8 @@ const Admin = ({ user }: AdminProps) => {
   const [aiForm, setAiForm] = useState({ title: '', description: '', imageFile: null as File | null, category: 'AI Art' });
   const [communityForm, setCommunityForm] = useState({ content: '' });
   const [classroomForm, setClassroomForm] = useState({ title: '', description: '', thumbnailFile: null as File | null, lessons: 0, duration: '', category: 'Foundations' });
+
+  const [automationSecret, setAutomationSecret] = useState('');
 
   // List states
   const [videos, setVideos] = useState<any[]>([]);
@@ -169,8 +171,9 @@ const Admin = ({ user }: AdminProps) => {
     try {
       await addDoc(collection(db, 'posts'), {
         content: communityForm.content,
-        authorName: 'Bhaskar',
-        authorAvatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Bhaskar',
+        authorName: user?.displayName || 'Bhaskar',
+        authorPhoto: user?.photoURL || 'https://api.dicebear.com/7.x/avataaars/svg?seed=Bhaskar',
+        authorUid: user?.uid,
         createdAt: serverTimestamp(),
         likes: 0,
         comments: 0
@@ -190,9 +193,12 @@ const Admin = ({ user }: AdminProps) => {
     setLoading(true);
     try {
       const thumbnail = await uploadFile(classroomForm.thumbnailFile, 'courses');
+      const { thumbnailFile, ...courseData } = classroomForm;
       await addDoc(collection(db, 'courses'), {
-        ...classroomForm,
+        ...courseData,
         thumbnail,
+        authorUid: user?.uid,
+        authorName: user?.displayName || 'Bhaskar',
         createdAt: serverTimestamp()
       });
       setSuccess('Course added!');
@@ -331,6 +337,7 @@ const Admin = ({ user }: AdminProps) => {
               { id: 'videos', label: 'Videos', icon: <Video size={20} /> },
               { id: 'youtube', label: 'YouTube', icon: <Youtube size={20} /> },
               { id: 'ai', label: 'AI Lab', icon: <Cpu size={20} /> },
+              { id: 'system', label: 'System', icon: <Shield size={20} /> },
             ].map((tab, index) => (
               <motion.button
                 key={tab.id}
@@ -589,6 +596,80 @@ const Admin = ({ user }: AdminProps) => {
                     {loading ? <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin"></div> : <><Upload size={20} /><span className="tracking-[0.1em]">UPLOAD CONTENT</span></>}
                   </motion.button>
                 </form>
+              )}
+
+              {activeTab === 'system' && (
+                <div className="space-y-12">
+                  <div className="p-8 bg-cyan-500/5 border border-cyan-500/20 rounded-[2rem] relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-4 opacity-10">
+                      <Cpu size={120} />
+                    </div>
+                    <h4 className="text-xl font-black mb-4 tracking-tight uppercase">AI Automation Engine</h4>
+                    <p className="text-gray-500 text-sm mb-8 leading-relaxed max-w-xl">
+                      The AI Pulse automation is scheduled to run daily at 8:25 PM PDT (03:25 UTC). 
+                      It fetches trending AI news, generates tool recommendations, and updates the community feed.
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      <div className="flex-1 relative group">
+                        <input
+                          type="password"
+                          value={automationSecret}
+                          onChange={(e) => setAutomationSecret(e.target.value)}
+                          placeholder="ENTER AUTOMATION SECRET..."
+                          className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-xs font-black uppercase tracking-widest focus:outline-none focus:border-cyan-500 transition-all placeholder:text-gray-700"
+                        />
+                      </div>
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        disabled={loading || !automationSecret}
+                        onClick={async () => {
+                          setLoading(true);
+                          setError(null);
+                          try {
+                            const res = await fetch(`/api/automation/run?secret=${automationSecret}`);
+                            const data = await res.json();
+                            if (data.status === 'success') {
+                              setSuccess('AI Automation triggered successfully!');
+                            } else {
+                              setError(data.message || 'Automation failed');
+                            }
+                          } catch (err) {
+                            setError('Failed to connect to automation server');
+                          } finally {
+                            setLoading(false);
+                          }
+                        }}
+                        className="px-8 py-4 bg-cyan-500 text-black font-black rounded-2xl flex items-center justify-center space-x-3 hover:bg-cyan-400 transition-all shadow-[0_0_20px_rgba(6,182,212,0.3)] disabled:opacity-50"
+                      >
+                        {loading ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div> : <><RefreshCw size={18} /><span className="text-xs uppercase tracking-widest">Trigger Pulse Now</span></>}
+                      </motion.button>
+                      <div className="px-6 py-4 bg-white/5 border border-white/10 rounded-2xl flex items-center space-x-3">
+                        <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Scheduler Active</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6">
+                    <h4 className="text-sm font-black text-gray-500 uppercase tracking-[0.3em] flex items-center space-x-3">
+                      <Activity size={16} className="text-cyan-400" />
+                      <span>System Health</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {[
+                        { label: 'Gemini API', status: 'Operational', color: 'text-green-400' },
+                        { label: 'Firestore', status: 'Operational', color: 'text-green-400' },
+                        { label: 'Storage', status: 'Operational', color: 'text-green-400' },
+                      ].map((stat, i) => (
+                        <div key={i} className="p-6 glass-panel border-white/5 rounded-2xl">
+                          <p className="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-2">{stat.label}</p>
+                          <p className={`text-xs font-bold uppercase tracking-widest ${stat.color}`}>{stat.status}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               )}
             </motion.div>
 

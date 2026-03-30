@@ -4,10 +4,8 @@ import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Home as HomeIcon, Video, Youtube, Cpu, Mail, Shield, Sparkles, Users, BookOpen, Calendar as CalendarIcon, Trophy, User as UserIcon, LogOut } from 'lucide-react';
+import { Menu, X, Home as HomeIcon, Video, Youtube, Cpu, Mail, Shield, Sparkles, Users, BookOpen, Calendar as CalendarIcon, Trophy, User as UserIcon, LogOut, Newspaper, Image as ImageIcon } from 'lucide-react';
 import { signOut } from 'firebase/auth';
-
-import { runDailyAutomation } from './services/automationService';
 
 // Components
 import Home from './components/Home';
@@ -17,14 +15,16 @@ import YouTube from './components/YouTube';
 import Contact from './components/Contact';
 import Admin from './components/Admin';
 import Timeline from './components/Timeline';
-import AILab from './components/AILab';
+import AIHub from './components/AIHub';
 import About from './components/About';
 import Profile from './components/Profile';
 import Leaderboard from './components/Leaderboard';
 import Login from './components/Login';
 import ProfileSetup from './components/ProfileSetup';
+import AINews from './components/AINews';
+import AIArtGallery from './components/AIArtGallery';
 
-const Navbar = ({ user }: { user: FirebaseUser | null }) => {
+const Navbar = ({ user, isAdmin }: { user: FirebaseUser | null, isAdmin: boolean }) => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
 
@@ -33,7 +33,9 @@ const Navbar = ({ user }: { user: FirebaseUser | null }) => {
     { name: 'Community', path: '/community', icon: <Users size={18} /> },
     { name: 'Classroom', path: '/classroom', icon: <BookOpen size={18} /> },
     { name: 'YouTube', path: '/youtube', icon: <Youtube size={18} /> },
-    { name: 'AI Lab', path: '/ai-lab', icon: <Cpu size={18} /> },
+    { name: 'AI News', path: '/ai-news', icon: <Newspaper size={18} /> },
+    { name: 'AI Hub', path: '/ai-hub', icon: <Cpu size={18} /> },
+    { name: 'Gallery', path: '/ai-art-gallery', icon: <ImageIcon size={18} /> },
     { name: 'Leaderboard', path: '/leaderboard', icon: <Trophy size={18} /> },
     { name: 'About', path: '/about', icon: <UserIcon size={18} /> },
     { name: 'Profile', path: '/profile', icon: <UserIcon size={18} /> },
@@ -62,7 +64,7 @@ const Navbar = ({ user }: { user: FirebaseUser | null }) => {
                   <span>{item.name}</span>
                 </Link>
               ))}
-              {user && (
+              {isAdmin && (
                 <Link
                   to="/admin"
                   className={`flex items-center space-x-1 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${
@@ -118,7 +120,7 @@ const Navbar = ({ user }: { user: FirebaseUser | null }) => {
                   <span>{item.name}</span>
                 </Link>
               ))}
-              {user && (
+              {isAdmin && (
                 <Link
                   to="/admin"
                   onClick={() => setIsOpen(false)}
@@ -152,32 +154,43 @@ const Navbar = ({ user }: { user: FirebaseUser | null }) => {
 
 export default function App() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isProfileComplete, setIsProfileComplete] = useState<boolean | null>(null);
 
-  const checkProfileStatus = async (firebaseUser: FirebaseUser) => {
+  const checkProfileStatus = async (firebaseUser: FirebaseUser, retries = 3) => {
     try {
       const userDocRef = doc(db, 'users', firebaseUser.uid);
       const userDoc = await getDoc(userDocRef);
-      if (userDoc.exists() && userDoc.data().isProfileComplete) {
-        setIsProfileComplete(true);
+      if (userDoc.exists()) {
+        setUserRole(userDoc.data().role);
+        if (userDoc.data().isProfileComplete) {
+          setIsProfileComplete(true);
+        } else {
+          setIsProfileComplete(false);
+        }
       } else {
         setIsProfileComplete(false);
       }
     } catch (error) {
+      if (retries > 0 && error instanceof Error && error.message.includes('offline')) {
+        console.log(`Firestore offline, retrying profile check... (${retries} attempts left)`);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        return checkProfileStatus(firebaseUser, retries - 1);
+      }
       handleFirestoreError(error, OperationType.GET, 'users');
       setIsProfileComplete(false);
     }
   };
 
   useEffect(() => {
-    runDailyAutomation();
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         await checkProfileStatus(firebaseUser);
         setUser(firebaseUser);
       } else {
         setUser(null);
+        setUserRole(null);
         setIsProfileComplete(null);
       }
       setLoading(false);
@@ -208,13 +221,15 @@ export default function App() {
   return (
     <Router>
       <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-cyan-500/30 selection:text-cyan-200 atmosphere-bg">
-        <Navbar user={user} />
+        <Navbar user={user} isAdmin={userRole === 'admin'} />
         <main className="pt-20">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/community" element={<Community />} />
             <Route path="/classroom" element={<Classroom />} />
-            <Route path="/ai-lab" element={<AILab />} />
+            <Route path="/ai-news" element={<AINews />} />
+            <Route path="/ai-hub" element={<AIHub />} />
+            <Route path="/ai-art-gallery" element={<AIArtGallery />} />
             <Route path="/youtube" element={<YouTube />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />

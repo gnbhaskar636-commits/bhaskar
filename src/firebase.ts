@@ -40,8 +40,11 @@ export interface FirestoreErrorInfo {
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const message = error instanceof Error ? error.message : String(error);
+  const isOffline = message.includes('offline');
+  
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: isOffline ? `Firestore is currently offline or unreachable. Please check your internet connection and ensure the database ID '${firebaseConfig.firestoreDatabaseId}' is correct in your Firebase console.` : message,
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -58,17 +61,34 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     operationType,
     path
   }
+  
+  if (isOffline) {
+    console.warn('Firestore is operating in offline mode. Changes will sync when a connection is re-established.');
+  }
+  
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Test connection to Firestore
+// Test connection to Firestore with a slight delay to allow SDK initialization
 async function testConnection() {
+  // Wait 2 seconds before testing to allow the SDK to initialize in the iframe
+  await new Promise(resolve => setTimeout(resolve, 2000));
+  
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    // Try to get a document from the server to force a connection
+    await getDocFromServer(doc(db, 'metadata', 'connection_test'));
+    console.log("Firestore connection established successfully.");
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error("Please check your Firebase configuration. ");
+    if (error instanceof Error) {
+      if (error.message.includes('the client is offline')) {
+        console.error("Firestore Error: The client is offline. This may be due to a network issue or a configuration mismatch with the database ID: ", firebaseConfig.firestoreDatabaseId);
+      } else if (error.message.includes('permission-denied')) {
+        // Permission denied is actually a good sign - it means we reached the server!
+        console.log("Firestore connection verified (Permission Denied is expected for this test path).");
+      } else {
+        console.error("Firestore Connection Test Error:", error.message);
+      }
     }
   }
 }
